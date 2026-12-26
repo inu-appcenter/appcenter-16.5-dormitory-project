@@ -3,8 +3,10 @@ package com.example.appcenter_project.global.config;
 import com.example.appcenter_project.global.security.jwt.JwtFilter;
 import com.example.appcenter_project.global.security.jwt.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -24,6 +26,12 @@ public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
 
+    @Value("${springdoc.api-docs.enabled:true}")
+    private boolean apiDocsEnabled;
+
+    @Value("${springdoc.swagger-ui.enabled:true}")
+    private boolean swaggerUiEnabled;
+
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -38,7 +46,10 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .authorizeHttpRequests(auth -> auth
                         /** 스웨거 **/
-                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-resources/**").permitAll()
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml")
+                        .access((authentication, context) -> new AuthorizationDecision(apiDocsEnabled))
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/swagger-resources/**")
+                        .access((authentication, context) -> new AuthorizationDecision(swaggerUiEnabled && apiDocsEnabled))
 
                         /** 이미지 **/
                         .requestMatchers("/images/**").permitAll()
@@ -53,12 +64,12 @@ public class SecurityConfig {
                         // 관리자 모든 유저 조회
                         .requestMatchers("/users/all/admin").hasRole("ADMIN")
                         // 특정 유저 푸시 알림 전송
-                        .requestMatchers( "/users/push-notification").hasRole("ADMIN")
+                        .requestMatchers("/users/push-notification").hasRole("ADMIN")
                         // 사용자 권한 변경 (ADMIN 전용)
                         .requestMatchers(PATCH, "/users/role").hasRole("ADMIN")
                         // 사용자 권한 조회
                         .requestMatchers(GET, "/users/role")
-                            .hasAnyRole("DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER","ADMIN")
+                        .hasAnyRole("DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER", "ADMIN")
                         // 사용자 정보 조회 및 수정
                         .requestMatchers("/users", "/users/image", "/users/time-table-image").authenticated()
                         // 사용자 게시글 조회(좋아요, 자신의 게시글)
@@ -69,7 +80,7 @@ public class SecurityConfig {
                         .requestMatchers(GET, "/announcements/**").permitAll()
                         // 공지사항 등록, 수정, 삭제
                         .requestMatchers("/announcements/**")
-                            .hasAnyRole("DORM_SUPPORTERS", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER","ADMIN")
+                        .hasAnyRole("DORM_SUPPORTERS", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER", "ADMIN")
 
                         /** 공동구매 **/
                         // 검색 기록 조회
@@ -113,7 +124,7 @@ public class SecurityConfig {
                         .requestMatchers(PATCH, "/tips/**").authenticated()
                         // 팁 등록, 수정, 삭제
                         .requestMatchers("/tips/**")
-                            .hasAnyRole("DORM_SUPPORTERS", "ADMIN")
+                        .hasAnyRole("DORM_SUPPORTERS", "ADMIN")
                         // 팁 댓글 등록, 삭제
                         .requestMatchers("/tip-comments/**").authenticated()
 
@@ -122,14 +133,14 @@ public class SecurityConfig {
                         .requestMatchers("/complaints/**").authenticated()
                         // 관리자, 기숙사 담당자
                         .requestMatchers("/admin/complaints/**")
-                            .hasAnyRole("DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER","ADMIN")
+                        .hasAnyRole("DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER", "ADMIN")
 
                         /** 캘린더 **/
                         // 캘린더 조회
                         .requestMatchers(GET, "/calenders/**").permitAll()
                         // 캘린더 등록, 수정, 삭제
                         .requestMatchers("/calenders/**")
-                            .hasAnyRole("DORM_SUPPORTERS", "ADMIN", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER")
+                        .hasAnyRole("DORM_SUPPORTERS", "ADMIN", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER")
 
                         /** AI캘린더 **/
                         .requestMatchers("/admin/ai-schedule/**")
@@ -143,11 +154,11 @@ public class SecurityConfig {
                         // 알림 조회(로그인한 사용자)
                         .requestMatchers(GET, "/notifications/**").permitAll()
                         // 알림 등록, 수정, 삭제(관리자)
-                        .requestMatchers("/notifications/**").hasAnyRole("ADMIN", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER","DORM_MANAGER", "DORM_SUPPORTERS")
+                        .requestMatchers("/notifications/**").hasAnyRole("ADMIN", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER", "DORM_MANAGER", "DORM_SUPPORTERS")
 
                         /** 팝업 알림 **/
                         // 팝업 알림 조회
-                        .requestMatchers(GET, "/popup-notifications/admin").hasAnyRole("ADMIN", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER","DORM_SUPPORTERS") // 전체 조회는 ADMIN만 가능
+                        .requestMatchers(GET, "/popup-notifications/admin").hasAnyRole("ADMIN", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER", "DORM_SUPPORTERS") // 전체 조회는 ADMIN만 가능
                         .requestMatchers(GET, "/popup-notifications/**").permitAll()
                         // 팝업 알림 등록, 수정, 삭제(관리자)
                         .requestMatchers("/popup-notifications/**").hasAnyRole("ADMIN", "DORM_LIFE_MANAGER", "DORM_ROOMMATE_MANAGER", "DORM_MANAGER", "DORM_EXPEDITED_COMPLAINT_MANAGER", "DORM_SUPPORTERS")
