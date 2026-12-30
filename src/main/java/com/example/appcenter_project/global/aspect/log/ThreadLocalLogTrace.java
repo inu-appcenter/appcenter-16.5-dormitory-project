@@ -4,14 +4,26 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.slf4j.spi.LoggingEventBuilder;
 
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
 public class ThreadLocalLogTrace implements LogTrace {
 
     private static final Logger traceLogger = LoggerFactory.getLogger("TRACE_LOGGER");
+    private static final Set<String> FCM_POLLING_METHODS = Set.of(
+            "FcmOutboxProcessor.process",
+            "FcmOutboxRepository.recoverStuckProcessing",
+            "FcmOutboxRepository.bulkMarkExpired",
+            "FcmOutboxRepository.findChunk"
+    );
+
+    private static LoggingEventBuilder normalTrace(String method) {
+        return FCM_POLLING_METHODS.contains(method) ? traceLogger.atDebug() : traceLogger.atInfo();
+    }
 
     private static final String START_PREFIX = "-->";
     private static final String COMPLETE_PREFIX = "<--";
@@ -35,7 +47,7 @@ public class ThreadLocalLogTrace implements LogTrace {
 
         Long startTimeMs = System.currentTimeMillis();
 
-        traceLogger.info("[{}] [{}] | {}{}", traceId, userId, addSpace(START_PREFIX, level), message);
+        normalTrace(message).log("[{}] [{}] | {}{}", traceId, userId, addSpace(START_PREFIX, level), message);
 
         return startTimeMs;
     }
@@ -58,7 +70,7 @@ public class ThreadLocalLogTrace implements LogTrace {
 
         Long startTimeMs = System.currentTimeMillis();
 
-        traceLogger.info("[{}] [{}] | {}{}", traceId, userId, addSpace(START_PREFIX, level), message);
+        normalTrace(message).log("[{}] [{}] | {}{}", traceId, userId, addSpace(START_PREFIX, level), message);
 
         return startTimeMs;
     }
@@ -90,11 +102,11 @@ public class ThreadLocalLogTrace implements LogTrace {
         }
 
         if (e == null) {
-            traceLogger.info("[{}] [{}] | {}{} time={}ms", traceId, userId, addSpace(COMPLETE_PREFIX, level), message,
+            normalTrace(message).log("[{}] [{}] | {}{} time={}ms", traceId, userId, addSpace(COMPLETE_PREFIX, level), message,
                     resultTimeMs);
         }
         else {
-            traceLogger.info("[{}] [{}] | {}{} time={}ms ex={}", traceId, userId, addSpace(EX_PREFIX, level), message, resultTimeMs,
+            traceLogger.error("[{}] [{}] | {}{} time={}ms ex={}", traceId, userId, addSpace(EX_PREFIX, level), message, resultTimeMs,
                     e.toString());
         }
         releaseTraceId();
